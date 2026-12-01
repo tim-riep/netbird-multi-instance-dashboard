@@ -5,7 +5,8 @@
 # Every upstream release tag (vX.Y.Z) the fork doesn't have yet is merged on
 # its own and tagged with the same name, so the fork's vX.Y.Z is exactly that
 # upstream release plus this fork's changes. Then upstream main is merged.
-# Pushing main and the new tags starts fork-image.yml for each of them.
+# Pushing main and the new tags starts fork-image.yml for each of them
+# (by hand when there are more than three tags, see the end).
 #
 # Stops without pushing anything when a merge conflicts; resolve it by hand:
 #   git fetch upstream && git merge upstream/main
@@ -46,3 +47,13 @@ done
 merge refs/upstream/main "Merge upstream main"
 
 git push --atomic "$REMOTE" HEAD:refs/heads/main ${new_tags[@]+"${new_tags[@]/#/refs/tags/}"}
+
+# GitHub starts no workflows for a push that creates more than three tags,
+# so the tag images are started by hand then. Needs gh with Actions write
+# access (GH_TOKEN); the workflow passes its own GITHUB_TOKEN.
+if (( ${#new_tags[@]} > 3 )); then
+    for tag in "${new_tags[@]}"; do
+        echo "Starting the image build for $tag"
+        gh workflow run fork-image.yml --ref "$tag"
+    done
+fi
